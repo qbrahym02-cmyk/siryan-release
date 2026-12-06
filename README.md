@@ -25,6 +25,8 @@ v1430-asar-check (91/91) على البايتات المشحونة.
 | 🍎 **ماك — أبل سيليكون** | [`SIRYAN-Setup-14.3.0-arm64.dmg`](releases/download/v14.3.0/SIRYAN-Setup-14.3.0-arm64.dmg) | اسحب إلى Applications |
 | 🍎 **ماك — إنتل** | [`SIRYAN-Setup-14.3.0-x64.dmg`](releases/download/v14.3.0/SIRYAN-Setup-14.3.0-x64.dmg) | اسحب إلى Applications |
 
+> 📣 **حزمة حملة «مجاني 100%»** (ديسمبر 2026): [`siryan-campaign-pack.zip`](releases/download/v14.3.0/siryan-campaign-pack.zip) — 4.8MB: 7 لقطات حقيقية من التطبيق + 4 بانرات ترويجية + خطة الترويج (docx/pdf) + 12 ملف منشورات جاهزة للنسخ لثماني منصات.
+
 > SHA-256 (مُصادَق عليها على البايتات المنشورة): exe `16fc976ad6ac168ef991e5b9dda23d382bd6c8dd0d8eb8cbe97c68ea79bd8679` · AppImage `999e7a76de9f1b0c3614179063b315fed4e043cb281b3758f6d726f9d9840d4f` · deb `b589b9f7f3547e67f3c056b5942658a158e16040656ac62fe123fe92f1ad238f` · arm64-dmg `3db8de2ea13ff977d3bf301d174771054ded46a9391cfae2bd8e32a87707f41e` · x64-dmg `73030aad123f1a71122eeea1dc3713c5feb1b4b9aaf930c467403663bb02df63`
 
 ### ملاحظات صادقة
