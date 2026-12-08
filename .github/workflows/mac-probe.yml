@@ -1,0 +1,18 @@
+# mac-probe — 5-second macOS provisioning probe (2026-12-08 incident tooling).
+# The private repo's macOS jobs stopped provisioning at ~12:50Z (queue 15 min
+# -> cancelled, 6x). This probe answers ONE question: can THIS (public, free)
+# repo get a macOS runner right now? Delete after the incident.
+name: mac-probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-latest
+    steps:
+      - name: I am alive
+        run: |
+          sw_vers
+          uname -m
+          echo "probe ok $(date -u +%H:%M:%SZ)"
