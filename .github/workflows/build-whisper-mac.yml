@@ -70,13 +70,13 @@ jobs:
         run: |
           set -e
           TAG="voice-engines-v1"
-          gh release create "$TAG" --draft --title "Voice engines (macOS whisper-cli)" \
+          gh release create "$TAG" -R qbrahym02-cmyk/siryan-release --draft --title "Voice engines (macOS whisper-cli)" \
             --notes "whisper-cli builds from ggml-org/whisper.cpp tag b5907 (same source as the official win/linux binaries). Pinned + SHA-256-verified by the SIRYAN desktop app's voice engine." \
             || echo "draft already exists — uploading into it"
-          gh release upload "$TAG" \
+          gh release upload "$TAG" -R qbrahym02-cmyk/siryan-release \
             "whisper-macos-x64.tar.gz" \
             "whisper-macos-aarch64.tar.gz" \
             --clobber
-          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size)"'
+          gh release view "$TAG" -R qbrahym02-cmyk/siryan-release --json assets --jq '.assets[] | "\(.name) \(.size)"'
         env:
           GH_TOKEN: ${{ github.token }}
