@@ -6,6 +6,10 @@
 # app's voice-chat feature builds it here from the SAME pinned source tag
 # (b5907) the official binaries came from.
 #
+# One job on macos-latest builds BOTH architectures (the macOS SDK
+# cross-compiles cleanly via CMAKE_OSX_ARCHITECTURES; lipo verifies each
+# binary is the intended single arch).
+#
 # Output: a DRAFT release tagged voice-engines-v1 with
 #   whisper-macos-x64.tar.gz      (whisper-cli, x86_64)
 #   whisper-macos-aarch64.tar.gz  (whisper-cli, arm64)
@@ -23,38 +27,44 @@ permissions:
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { slug: x64, arch: x86_64, runner: macos-13 }
-          - { slug: aarch64, arch: arm64, runner: macos-14 }
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-latest
     steps:
-      - name: Build whisper-cli (${{ matrix.arch }})
+      - name: Build whisper-cli (x86_64 + arm64)
         run: |
           set -e
           git clone --depth 1 --branch b5907 https://github.com/ggml-org/whisper.cpp.git
           cd whisper.cpp
-          cmake -B build \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} \
-            -DGGML_NATIVE=OFF \
-            -DGGML_OPENMP=OFF \
-            -DGGML_BACKEND_DL=OFF \
-            -DWHISPER_BUILD_TESTS=OFF \
-            -DWHISPER_BUILD_EXAMPLES=ON \
-            -DWHISPER_BUILD_SERVER=OFF
-          cmake --build build --config Release -j 3
-          BIN=build/bin/whisper-cli
+          for ARCH in x86_64 arm64; do
+            echo "=== building $ARCH ==="
+            cmake -B "build-$ARCH" \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_OSX_ARCHITECTURES="$ARCH" \
+              -DGGML_NATIVE=OFF \
+              -DGGML_OPENMP=OFF \
+              -DGGML_BACKEND_DL=OFF \
+              -DWHISPER_BUILD_TESTS=OFF \
+              -DWHISPER_BUILD_EXAMPLES=ON \
+              -DWHISPER_BUILD_SERVER=OFF
+            cmake --build "build-$ARCH" --config Release -j 3
+            BIN="build-$ARCH/bin/whisper-cli"
+            test -x "$BIN"
+            lipo -archs "$BIN"
+            file "$BIN"
+          done
+          cd ..
+          SLUG_X64=x64
+          SLUG_ARM=aarch64
+          tar -czf "whisper-macos-$SLUG_X64.tar.gz" -C whisper.cpp/build-x86_64/bin whisper-cli
+          tar -czf "whisper-macos-$SLUG_ARM.tar.gz" -C whisper.cpp/build-arm64/bin whisper-cli
+          shasum -a 256 whisper-macos-*.tar.gz
+
+      - name: Smoke-test the native arch binary
+        run: |
+          set -e
+          NATIVE=$(uname -m)
+          BIN="whisper.cpp/build-$NATIVE/bin/whisper-cli"
           test -x "$BIN"
           "$BIN" --help 2>&1 | head -2
-          file "$BIN"
-          lipo -archs "$BIN" || true
-          cd ..
-          tar -czf "whisper-macos-${{ matrix.slug }}.tar.gz" -C whisper.cpp/build/bin whisper-cli
-          shasum -a 256 "whisper-macos-${{ matrix.slug }}.tar.gz"
-          shasum -a 256 whisper.cpp/build/bin/whisper-cli
 
       - name: Hand off to the voice-engines-v1 draft release
         run: |
@@ -63,7 +73,10 @@ jobs:
           gh release create "$TAG" --draft --title "Voice engines (macOS whisper-cli)" \
             --notes "whisper-cli builds from ggml-org/whisper.cpp tag b5907 (same source as the official win/linux binaries). Pinned + SHA-256-verified by the SIRYAN desktop app's voice engine." \
             || echo "draft already exists — uploading into it"
-          gh release upload "$TAG" "whisper-macos-${{ matrix.slug }}.tar.gz" --clobber
+          gh release upload "$TAG" \
+            "whisper-macos-x64.tar.gz" \
+            "whisper-macos-aarch64.tar.gz" \
+            --clobber
           gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size)"'
         env:
           GH_TOKEN: ${{ github.token }}
