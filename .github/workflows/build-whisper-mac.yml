@@ -1,20 +1,32 @@
-# SIRYAN — voice-engine mac builds (one-off asset pipeline)
+# SIRYAN — voice-engine mac builds v2 (the static rebuild)
 #
-# WHAT: builds whisper.cpp whisper-cli for the two macOS architectures the
-# desktop app ships (dmg x64 + arm64). The official ggml-org release ships
-# Windows/Linux CLI binaries but NO macOS CLI (only an xcframework), so the
-# app's voice-chat feature builds it here from the SAME pinned source tag
-# (b5907) the official binaries came from.
+# WHY v2: the v1 workflow built whisper-cli with DEFAULT (shared) linkage and
+# tarred the binary ALONE — without the @rpath dylibs it loads. On the build
+# machine the smoke test passed (the dylibs sat next to the binary in
+# build-<arch>/bin/), but the shipped archive crashes at launch on any clean
+# Mac: dyld aborts on the first missing libwhisper.1.dylib. The desktop app
+# caught it with the v16.3.0 launch probe + the voice-platform closure
+# analyzer (electron/voice-platform.cjs — machoClosure FAILS the v1 archives
+# by name). This rebuild closes the class:
+#
+#   ① STATIC — BUILD_SHARED_LIBS=OFF + GGML_SHARED=OFF: one self-contained
+#      binary, no @rpath, no dylibs to forget.
+#   ② THE SERVER RIDES TOO — whisper-server is built and tarred beside
+#      whisper-cli (the warm-lane speed path linux/win already enjoy).
+#   ③ THE SMOKE TEST TESTS THE TARBALL — the archive is extracted into a
+#      CLEAN directory and the EXTRACTED copy runs: a missing dylib or a
+#      wrong arch fails HERE, on the builder, not on a user's Mac.
+#   ④ Same pinned source tag as the official win/linux binaries (b5907).
 #
 # One job on macos-latest builds BOTH architectures (the macOS SDK
 # cross-compiles cleanly via CMAKE_OSX_ARCHITECTURES; lipo verifies each
 # binary is the intended single arch).
 #
-# Output: a DRAFT release tagged voice-engines-v1 with
-#   whisper-macos-x64.tar.gz      (whisper-cli, x86_64)
-#   whisper-macos-aarch64.tar.gz  (whisper-cli, arm64)
-# The download in the app is pinned to these URLs + SHA-256 (verified
-# before extraction/execution — the montage.cjs supply-chain doctrine).
+# Output (into the draft release tagged voice-engines-v2):
+#   whisper-macos-x64.tar.gz      (whisper-cli + whisper-server, x86_64)
+#   whisper-macos-aarch64.tar.gz  (whisper-cli + whisper-server, arm64)
+# After the release is published, the desktop app re-pins voice-assets.cjs
+# to the v2 URLs + fresh SHA-256s (the verification ladder is untouched).
 #
 # This repo is PUBLIC: unlimited Actions minutes, nothing secret here.
 name: build-whisper-mac
@@ -29,54 +41,68 @@ jobs:
   build:
     runs-on: macos-latest
     steps:
-      - name: Build whisper-cli (x86_64 + arm64)
+      - name: Build whisper (static: cli + server, x86_64 + arm64)
         run: |
           set -e
           git clone --depth 1 --branch b5907 https://github.com/ggml-org/whisper.cpp.git
           cd whisper.cpp
           for ARCH in x86_64 arm64; do
-            echo "=== building $ARCH ==="
+            echo "=== building $ARCH (static) ==="
             cmake -B "build-$ARCH" \
               -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_OSX_ARCHITECTURES="$ARCH" \
+              -DBUILD_SHARED_LIBS=OFF \
               -DGGML_NATIVE=OFF \
+              -DGGML_SHARED=OFF \
               -DGGML_OPENMP=OFF \
               -DGGML_BACKEND_DL=OFF \
+              -DGGML_METAL=OFF \
               -DWHISPER_BUILD_TESTS=OFF \
               -DWHISPER_BUILD_EXAMPLES=ON \
-              -DWHISPER_BUILD_SERVER=OFF
+              -DWHISPER_BUILD_SERVER=ON
             cmake --build "build-$ARCH" --config Release -j 3
-            BIN="build-$ARCH/bin/whisper-cli"
-            test -x "$BIN"
-            lipo -archs "$BIN"
-            file "$BIN"
+            for BIN in whisper-cli whisper-server; do
+              test -x "build-$ARCH/bin/$BIN"
+              lipo -archs "build-$ARCH/bin/$BIN"   # must print the ONE intended arch
+            done
           done
           cd ..
           SLUG_X64=x64
           SLUG_ARM=aarch64
-          tar -czf "whisper-macos-$SLUG_X64.tar.gz" -C whisper.cpp/build-x86_64/bin whisper-cli
-          tar -czf "whisper-macos-$SLUG_ARM.tar.gz" -C whisper.cpp/build-arm64/bin whisper-cli
+          tar -czf "whisper-macos-$SLUG_X64.tar.gz" -C whisper.cpp/build-x86_64/bin whisper-cli whisper-server
+          tar -czf "whisper-macos-$SLUG_ARM.tar.gz" -C whisper.cpp/build-arm64/bin whisper-cli whisper-server
           shasum -a 256 whisper-macos-*.tar.gz
 
-      - name: Smoke-test the native arch binary
+      - name: Smoke-test THE TARBALL (the extracted copy, in a clean dir)
         run: |
           set -e
-          NATIVE=$(uname -m)
-          BIN="whisper.cpp/build-$NATIVE/bin/whisper-cli"
-          test -x "$BIN"
-          "$BIN" --help 2>&1 | head -2
+          for SLUG in x64 aarch64; do
+            rm -rf "smoke-$SLUG" && mkdir -p "smoke-$SLUG"
+            tar -xzf "whisper-macos-$SLUG.tar.gz" -C "smoke-$SLUG"
+            # (1) launch probe: --help must exit 0 from the EXTRACTED copy —
+            #     a missing dylib dies HERE with a dyld error, not on a user Mac
+            "smoke-$SLUG/whisper-cli" --help > /dev/null
+            "smoke-$SLUG/whisper-server" --help > /dev/null
+            # (2) real inference on the repo's own jfk sample with the pinned
+            #     base model (the same bytes the app downloads)
+            curl -sL -o ggml-base-q5_1.bin \
+              "https://github.com/qbrahym02-cmyk/siryan-release/releases/download/voice-assets-v1/ggml-base-q5_1.bin"
+            "smoke-$SLUG/whisper-cli" \
+              -m ggml-base-q5_1.bin -f whisper.cpp/samples/jfk.wav \
+              -l en -nt -np -otxt -of "jfk-$SLUG"
+            grep -qi "and my" "jfk-$SLUG.txt" || { echo "transcription unexpectedly empty for $SLUG"; exit 1; }
+            echo "$SLUG: launch + inference OK"
+          done
 
-      - name: Hand off to the voice-engines-v1 draft release
+      - name: Hand off to the voice-engines-v2 draft release
         run: |
           set -e
-          TAG="voice-engines-v1"
-          gh release create "$TAG" -R qbrahym02-cmyk/siryan-release --draft --title "Voice engines (macOS whisper-cli)" \
-            --notes "whisper-cli builds from ggml-org/whisper.cpp tag b5907 (same source as the official win/linux binaries). Pinned + SHA-256-verified by the SIRYAN desktop app's voice engine." \
+          TAG="voice-engines-v2"
+          gh release create "$TAG" -R qbrahym02-cmyk/siryan-release --draft --title "Voice engines v2 (static macOS whisper: cli + server)" \
+            --notes "Static whisper-cli + whisper-server builds from ggml-org/whisper.cpp tag b5907 (same source as the official win/linux binaries). v2 closes the v1 dylib gap: single self-contained binaries, tarball-level smoke-tested (launch + real jfk inference) on the builder. Pinned + SHA-256-verified by the SIRYAN desktop app's voice engine (voice-assets.cjs)." \
             || echo "draft already exists — uploading into it"
           gh release upload "$TAG" -R qbrahym02-cmyk/siryan-release \
             "whisper-macos-x64.tar.gz" \
             "whisper-macos-aarch64.tar.gz" \
             --clobber
           gh release view "$TAG" -R qbrahym02-cmyk/siryan-release --json assets --jq '.assets[] | "\(.name) \(.size)"'
-        env:
-          GH_TOKEN: ${{ github.token }}
