@@ -1,3 +1,15 @@
+# SIRYAN سيريان — AI Agent for your desktop
+
+**SIRYAN** is an AI agent for Windows, macOS and Linux. Give it a mission in Arabic or English: it drives a real browser, edits your files, runs your terminal and asks before every risky step. Free during launch.
+
+**سيريان** وكيل ذكاء اصطناعي (AI Agent) لحاسوبك: أعطه المهمة بالعربية أو الإنجليزية فيتصفح ويحرر ملفاتك وينفّذ، ويستأذنك قبل أي خطوة خطرة. مجاني خلال الإطلاق.
+
+[**Download — التحميل**](https://siryanai.vercel.app/en/download) · [Website — الموقع](https://siryanai.vercel.app/ar) · [What is an AI agent?](https://siryanai.vercel.app/en/ai-agent) · [AI glossary — القاموس](https://siryanai.vercel.app/ar/glossary) · [Free prompt builder](https://siryanai.vercel.app/en/tools/prompt-builder) · [Telegram bot](https://t.me/siryanai_bot)
+
+---
+
+## Releases — سجل الإصدارات
+
 ## حمّل الآن الإصدار v16.3.0 — «جارفيس + سماع أذكى وأسرع»
 
 **SIRYAN Desktop** — وكيل ذكاء اصطناعي عام يعمل على جهازك مباشرة — يعمل على
