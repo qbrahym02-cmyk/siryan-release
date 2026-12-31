@@ -8,11 +8,11 @@
 
 ---
 
-## تطبيق أندرويد — SIRYAN 7.0.1 «محادثة»
+## تطبيق أندرويد — SIRYAN 7.1.0
 
-واجهة محادثة كاملة بشريط جانبي، وزر + للأوضاع (تخطيط · وكيل · هاتف)، ومكتبة المهارات.
+واجهة محادثة كاملة بشريط جانبي، وزر + للأوضاع (تخطيط · وكيل · هاتف)، ومكتبة المهارات، وأوامر تحكم بالهاتف.
 
-[**تنزيل APK**](https://github.com/qbrahym02-cmyk/siryan-release/releases/download/commander-v7.0.1/Siryan-Commander-7.0.1.apk) · Android 8.0+
+[**تنزيل APK**](https://github.com/qbrahym02-cmyk/siryan-release/releases/download/commander-v7.1.0/Siryan-Commander-7.1.0.apk) · Android 8.0+
 
 ---
 
